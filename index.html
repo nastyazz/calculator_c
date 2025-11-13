@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Веб-калькулятор</title>
+    <script src="calc.js"></script>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            height: 100vh;
+            background-color: #f0f0f0;
+        }
+        h1 {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .calculator {
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        #disp {
+            width: 220px;
+            height: 40px;
+            font-size: 20px;
+            text-align: right;
+            margin-bottom: 10px;
+            padding-right: 10px;
+        }
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 55px);
+            grid-gap: 10px;
+        }
+        button {
+            height: 50px;
+            font-size: 18px;
+            border: none;
+            border-radius: 5px;
+            background-color: #e0e0e0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #d0d0d0;
+        }
+        button.operator {
+            background-color: #ff9500;
+            color: white;
+        }
+        button.operator:hover {
+            background-color: #e08900;
+        }
+    </style>
+</head>
+<body>
+    <h1>Калькулятор</h1>
+
+    <div class="calculator">
+        <input type="text" id="disp" readonly>
+        <div class="buttons">
+            <button onclick="press('7')">7</button>
+            <button onclick="press('8')">8</button>
+            <button onclick="press('9')">9</button>
+            <button class="operator" onclick="op('/')">/</button>
+
+            <button onclick="press('4')">4</button>
+            <button onclick="press('5')">5</button>
+            <button onclick="press('6')">6</button>
+            <button class="operator" onclick="op('*')">*</button>
+
+            <button onclick="press('1')">1</button>
+            <button onclick="press('2')">2</button>
+            <button onclick="press('3')">3</button>
+            <button class="operator" onclick="op('-')">-</button>
+
+            <button onclick="press('0')">0</button>
+            <button onclick="press('.')">.</button>
+            <button class="operator" onclick="calc()">=</button>
+            <button class="operator" onclick="op('+')">+</button>
+
+            <button onclick="clearAll()">C</button>
+            <button onclick="back()">←</button>
+        </div>
+    </div>
+
+    <script>
+        let evaluate = null;
+
+        if (typeof Module !== 'undefined') {
+            Module.onRuntimeInitialized = () => {
+                evaluate = Module.cwrap('evaluate','number',['number','number','number']);
+            };
+        } else {
+            window.addEventListener('load', () => {
+                if (Module && Module.cwrap) {
+                    Module.onRuntimeInitialized = () => {
+                        evaluate = Module.cwrap('evaluate','number',['number','number','number']);
+                    };
+                }
+            });
+        }
+
+        const disp = document.getElementById('disp');
+        let left = '';
+        let right = '';
+        let curOp = null;
+
+        function press(ch){
+            if (curOp === null) {
+                left += ch;
+                disp.value = left;
+            } else {
+                right += ch;
+                disp.value = right;
+            }
+        }
+
+        function op(sym){
+            if (left === '') left = '0';
+            if (curOp !== null && right !== '') {
+                calc();
+            }
+            curOp = sym;
+            disp.value = '';
+        }
+
+        function calc(){
+            if (!evaluate) { alert('WASM ещё не загружен'); return; }
+            if (curOp === null) return;
+            const a = parseFloat(left || '0');
+            const b = parseFloat(right || '0');
+            const opmap = {'+':0,'-':1,'*':2,'/':3};
+            const res = evaluate(a, opmap[curOp], b);
+            if (isNaN(res)) disp.value = 'Ошибка';
+            else disp.value = String(res);
+            left = String(res);
+            right = '';
+            curOp = null;
+        }
+
+        function clearAll(){ left=''; right=''; curOp=null; disp.value=''; }
+        function back(){
+            if (curOp === null) left = left.slice(0,-1), disp.value = left;
+            else right = right.slice(0,-1), disp.value = right;
+        }
+    </script>
+</body>
+</html>

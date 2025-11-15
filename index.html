@@ -56,6 +56,13 @@
         button.operator:hover {
             background-color: #e08900;
         }
+        button.function {
+            background-color: #4CAF50;
+            color: white;
+        }
+        button.function:hover {
+            background-color: #45a049;
+        }
     </style>
 </head>
 <body>
@@ -84,6 +91,8 @@
             <button class="operator" onclick="calc()">=</button>
             <button class="operator" onclick="op('+')">+</button>
 
+            <button class="function" onclick="logNatural()">ln</button>
+            <button class="function" onclick="logBase()">logₓ</button>
             <button onclick="clearAll()">C</button>
             <button onclick="back()">←</button>
         </div>
@@ -91,19 +100,15 @@
 
     <script>
         let evaluate = null;
+        let ModuleReady = false;
+
 
         if (typeof Module !== 'undefined') {
-            Module.onRuntimeInitialized = () => {
-                evaluate = Module.cwrap('evaluate','number',['number','number','number']);
+            Module.onRuntimeInitialized = function() {
+                evaluate = Module.cwrap('evaluate', 'number', ['number', 'number', 'number']);
+                ModuleReady = true;
+                console.log('WASM loaded successfully');
             };
-        } else {
-            window.addEventListener('load', () => {
-                if (Module && Module.cwrap) {
-                    Module.onRuntimeInitialized = () => {
-                        evaluate = Module.cwrap('evaluate','number',['number','number','number']);
-                    };
-                }
-            });
         }
 
         const disp = document.getElementById('disp');
@@ -122,7 +127,7 @@
         }
 
         function op(sym){
-            if (left === '') left = '0';
+            if (left === '') left = disp.value || '0';
             if (curOp !== null && right !== '') {
                 calc();
             }
@@ -131,23 +136,94 @@
         }
 
         function calc(){
-            if (!evaluate) { alert('WASM ещё не загружен'); return; }
+            if (!ModuleReady) { 
+                alert('WASM ещё не загружен'); 
+                return; 
+            }
             if (curOp === null) return;
+            
             const a = parseFloat(left || '0');
             const b = parseFloat(right || '0');
-            const opmap = {'+':0,'-':1,'*':2,'/':3};
+            const opmap = {'+':0, '-':1, '*':2, '/':3, 'log':5};
+            
             const res = evaluate(a, opmap[curOp], b);
-            if (isNaN(res)) disp.value = 'Ошибка';
-            else disp.value = String(res);
-            left = String(res);
+            if (isNaN(res)) {
+                disp.value = 'Ошибка';
+            } else {
+                disp.value = String(res);
+                left = String(res);
+            }
             right = '';
             curOp = null;
         }
 
-        function clearAll(){ left=''; right=''; curOp=null; disp.value=''; }
+        function logNatural() {
+            if (!ModuleReady) { 
+                alert('WASM ещё не загружен'); 
+                return; 
+            }
+            
+            const currentValue = disp.value || left || '0';
+            const a = parseFloat(currentValue);
+            console.log('Calculating ln(', a, ')');
+            
+            const res = evaluate(a, 4, 0);
+            
+            if (isNaN(res)) {
+                disp.value = 'Ошибка';
+                console.log('Error: invalid input for ln');
+            } else {
+                disp.value = String(res);
+                left = String(res);
+                console.log('Result:', res);
+            }
+            right = '';
+            curOp = null;
+        }
+
+        function logBase() {
+            if (!ModuleReady) { 
+                alert('WASM ещё не загружен'); 
+                return; 
+            }
+            
+            if (curOp === 'log' && right !== '') {
+                // Вычисляем logₐ(b)
+                const a = parseFloat(left);
+                const b = parseFloat(right);
+                console.log('Calculating log', a, 'base', b);
+                
+                const res = evaluate(a, 5, b);
+                
+                if (isNaN(res)) {
+                    disp.value = 'Ошибка';
+                } else {
+                    disp.value = String(res);
+                    left = String(res);
+                }
+                right = '';
+                curOp = null;
+            } else {
+                if (disp.value !== '') {
+                    left = disp.value;
+                }
+                curOp = 'log';
+                disp.value = '';
+            }
+        }
+
+        function clearAll(){ 
+            left=''; right=''; curOp=null; disp.value=''; 
+        }
+        
         function back(){
-            if (curOp === null) left = left.slice(0,-1), disp.value = left;
-            else right = right.slice(0,-1), disp.value = right;
+            if (curOp === null) {
+                left = left.slice(0,-1);
+                disp.value = left;
+            } else {
+                right = right.slice(0,-1);
+                disp.value = right;
+            }
         }
     </script>
 </body>
